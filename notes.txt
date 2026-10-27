@@ -1,0 +1,9 @@
+10/22/2026:
+    - Can't replicate the exact numbers on the CIFAR-10/100 datasets beacuse we don't know how the models used with these datasets were fine-tuned.
+    - The best thing that we can do is show that in comparison to RAPS and APS, SAPS provides a much smaller prediction set size while maintaining that 
+      similar coverage
+    - It should be noted that on the CIFAR-10 dataset, for CNNs specifically, when the models become highly accurate, the benefits between APS, RAPS, and SAPS become
+    different in that SAPS is not always the best. Possible sign of overfitting?
+    - Table 10 in the paper shows that in some cases, RAPS does beat out SAPS. It's also entirely possible that because we don't know the actual penalty value of RAPS, we aren't getting a good picture
+    of what is happening. Because of this unknown, we can't guarantee the same results as the paper
+    - There is an incredible amount of information that is extremely important that the paper simply fails to mention (EXTREMELY IMPORTANT; MENTION IN MID-SEMESTER REPORT)
