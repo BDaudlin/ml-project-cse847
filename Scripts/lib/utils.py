@@ -145,7 +145,7 @@ from datasets.utils import build_dataset
 
 
 def get_logits_dataset(modelname, datasetname, n_images=None):
-    cache = os.path.join(os.getcwd(), "data", datasetname)
+    cache = os.path.join(os.getcwd(), "models", datasetname)
     os.makedirs(cache, exist_ok=True)
     suffix = '' if n_images is None else f'_{n_images}'
     fname = cache + '/' + modelname + suffix + '.pkl'

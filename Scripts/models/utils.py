@@ -126,7 +126,7 @@ def build_finetuned_model(modelname, dataset_name, mode="test"):
     Fine-tuning runs once; the weights are cached next to the logits cache."""
     from datasets.utils import build_dataset
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    checkpoint = os.path.join(os.getcwd(), "data", dataset_name, f'{modelname}_finetuned.pt')
+    checkpoint = os.path.join(os.getcwd(), "models", dataset_name, f'{modelname}_finetuned.pt')
 
     train_transform = trn.Compose([trn.RandomHorizontalFlip(), get_model_transform(modelname, dataset_name)])
     train_set, num_classes = build_dataset(dataset_name, "train", train_transform)
