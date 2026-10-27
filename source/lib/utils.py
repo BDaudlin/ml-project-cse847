@@ -140,8 +140,8 @@ def get_logits_targets(model, loader):
     return dataset_logits
 
 
-from models.utils import build_common_model, get_model_transform
-from datasets.utils import build_dataset
+from source.models.utils import build_common_model, get_model_transform
+from source.datasets.utils import build_dataset
 
 
 def get_logits_dataset(modelname, datasetname, n_images=None):

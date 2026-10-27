@@ -100,7 +100,7 @@ def build_common_model(modelname, dataset_name="imagnet", mode="test", pre_train
         return build_common_model_imagnet(modelname, mode, pre_trained, gpus, dataParallel)
     elif modelname == 'CLIP':
         # Zero-shot: CLIP only needs the dataset's class names, no training
-        from datasets.utils import class_names
+        from source.datasets.utils import class_names
         return build_common_model_imagnet(modelname, mode, pre_trained, gpus, dataParallel, class_names(dataset_name))
     else:
         return build_finetuned_model(modelname, dataset_name, mode)
@@ -124,7 +124,7 @@ def replace_head(model, num_classes):
 def build_finetuned_model(modelname, dataset_name, mode="test"):
     """ImageNet-pretrained model fine-tuned on dataset_name, as the paper does for CIFAR.
     Fine-tuning runs once; the weights are cached next to the logits cache."""
-    from datasets.utils import build_dataset
+    from source.datasets.utils import build_dataset
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     checkpoint = os.path.join(os.getcwd(), "models", dataset_name, f'{modelname}_finetuned.pt')
 

@@ -3,7 +3,7 @@ import torch.nn.functional as F
 import torchvision.datasets as dset
 import torchvision.transforms as trn
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data")
 
 # Paper's calibration/test split of each dataset's evaluation images (Section 5)
 SPLITS = {

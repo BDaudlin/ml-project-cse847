@@ -8,10 +8,10 @@ from torchcp.classification.predictor import SplitPredictor
 from torchcp.classification.score import SAPS, APS, RAPS
 from torchcp.classification.utils.metrics import Metrics
 from tqdm import tqdm
-from lib.post_process import *
-from lib.utils import *
-from models.utils import MODEL_NAMES
-from datasets.utils import SPLITS
+from source.lib.post_process import *
+from source.lib.utils import *
+from source.models.utils import MODEL_NAMES
+from source.datasets.utils import SPLITS
 
 # Define metrics function
 metrics = Metrics()
