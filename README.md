@@ -2,7 +2,7 @@
 
 ## Setup
 
-Depending on your build and whether or not you intend to use a GPU, just install what is necessary by evaluation.py. If all else fails, ask the doctor. Regardless, makes to use a virtual environment
+Depending on your build and whether or not you intend to use a GPU, just install what is necessary by evaluation.py. If all else fails, ask the doctor. Regardless, make sure to use a virtual environment
 
 ## Data
 
