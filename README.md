@@ -9,7 +9,7 @@ Depending on your build and whether or not you intend to use a GPU, just install
 | Folder | Contents |
 |---|---|
 | `data/` | Raw datasets. `imagenet/val/<class>/` is added by hand. `cifar10/` and `cifar100/` are downloaded automatically. Any other dataset goes in `<name>/train/<class>/` and `<name>/val/<class>/`. |
-| `models/` | Created automatically: cached logits (`<dataset>/<model>.pkl`) and fine-tuned weights (`<dataset>/<model>_finetuned.pt`). Delete a file to recompute it. Models for ImageNet will be added to a private Google Drive|
+| `models/` | Created automatically: cached logits (`<dataset>/<model>.pkl`) and fine-tuned weights (`<dataset>/<model>_finetuned.pt`). Delete a file to recompute it. Models for ImageNet will be added to a private Google Drive at the link https://drive.google.com/drive/folders/1AKtZltxk4poMOZNa_FqSjXOCCEVCy-OK?usp=sharing|
 
 ## Running
 
