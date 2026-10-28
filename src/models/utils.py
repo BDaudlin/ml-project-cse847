@@ -34,6 +34,24 @@ FINETUNE_EPOCHS = 5
 FINETUNE_BATCH_SIZE = 32
 FINETUNE_LR = 0.01
 
+# CIFAR-100 CNNs trained with weiaicunzai/pytorch-cifar100, the code the SAPS authors say they used
+# for CIFAR-100 (github.com/ml-stat-Sustech/conformal_prediction_via_label_ranking/issues/1).
+# Maps each model name to (module in src/models/cifar100, constructor, that repo's -net name).
+CIFAR100_MODELS = {
+    'ResNeXt101': ('resnext', 'resnext101', 'resnext101'),
+    'ResNet152': ('resnet', 'resnet152', 'resnet152'),
+    'ResNet101': ('resnet', 'resnet101', 'resnet101'),
+    'ResNet50': ('resnet', 'resnet50', 'resnet50'),
+    'ResNet18': ('resnet', 'resnet18', 'resnet18'),
+    'DenseNet161': ('densenet', 'densenet161', 'densenet161'),
+    'VGG16': ('vgg', 'vgg16_bn', 'vgg16'),
+    'Inception': ('googlenet', 'googlenet', 'googlenet'),
+    'ShuffleNet': ('shufflenetv2', 'shufflenetv2', 'shufflenetv2'),
+}
+# Normalization that repo trains and tests with (conf/global_settings.py)
+CIFAR100_MEAN = (0.5070751592371323, 0.48654887331495095, 0.4409178433670343)
+CIFAR100_STD = (0.2673342858792401, 0.2564384629170883, 0.27615047132568404)
+
 # Datasets evaluated at their native image size instead of being upscaled to 224x224
 NATIVE_RESOLUTION_DATASETS = ('cifar10', 'cifar100')
 # Transformers with a fixed 224x224 input size; they cannot take 32x32 images, so they are always resized
@@ -102,8 +120,36 @@ def build_common_model(modelname, dataset_name="imagnet", mode="test", pre_train
         # Zero-shot: CLIP only needs the dataset's class names, no training
         from src.datasets.utils import class_names
         return build_common_model_imagnet(modelname, mode, pre_trained, gpus, dataParallel, class_names(dataset_name))
+    elif dataset_name == 'cifar100' and modelname in CIFAR100_MODELS:
+        return build_cifar100_model(modelname, mode)
     else:
         return build_finetuned_model(modelname, dataset_name, mode)
+
+
+def build_cifar100_model(modelname, mode="test"):
+    """pytorch-cifar100 model loaded from a .pth file that repo's train.py saved, found in
+    models/cifar100 as <net>-<epoch>-<regular|best>.pth. A "best" file is preferred, then the latest epoch."""
+    import glob, importlib, re
+    module, constructor, net = CIFAR100_MODELS[modelname]
+    folder = os.path.join(os.getcwd(), "models", "cifar100")
+    candidates = []
+    for path in glob.glob(os.path.join(folder, f'{net}-*.pth')):
+        match = re.fullmatch(rf'{net}-(\d+)-(regular|best)\.pth', os.path.basename(path))
+        if match:
+            candidates.append((match.group(2) == 'best', int(match.group(1)), path))
+    if not candidates:
+        raise FileNotFoundError(f'No weights for {modelname} on cifar100: expected {net}-<epoch>-<regular|best>.pth '
+                                f'from pytorch-cifar100 in {folder}')
+    weights = max(candidates)[2]
+    print(f'Loading {modelname} weights from {os.path.basename(weights)}')
+
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    model = getattr(importlib.import_module(f'src.models.cifar100.{module}'), constructor)()
+    model.load_state_dict(torch.load(weights, map_location=device, weights_only=True))
+    model.to(device)
+    if mode == "test":
+        model.eval()
+    return model
 
 
 def replace_head(model, num_classes):
@@ -166,6 +212,9 @@ def build_finetuned_model(modelname, dataset_name, mode="test"):
 
 def get_model_transform(modelname, dataset_name="imagenet"):
     """Preprocessing each model was trained/evaluated with."""
+    if dataset_name == 'cifar100' and modelname in CIFAR100_MODELS:
+        # Same as get_test_dataloader in pytorch-cifar100's utils.py
+        return trn.Compose([trn.ToTensor(), trn.Normalize(CIFAR100_MEAN, CIFAR100_STD)])
     if dataset_name in NATIVE_RESOLUTION_DATASETS and modelname not in FIXED_INPUT_MODELS:
         # The paper never mentions resizing CIFAR, so CNNs see the native 32x32 images
         return trn.Compose([
