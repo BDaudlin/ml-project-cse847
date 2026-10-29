@@ -10,6 +10,8 @@ from torchcp.classification.utils.metrics import Metrics
 from tqdm import tqdm
 from src.lib.post_process import *
 from src.lib.utils import *
+from src.lib.results import save_trial
+from src.lib.device import get_device
 from src.models.utils import MODEL_NAMES
 from src.datasets.utils import SPLITS
 
@@ -31,7 +33,7 @@ class experiment:
         self.dataset = get_logits_dataset(self.model_name, self.dataset_name, n_images)
         self.num_classes = self.dataset.tensors[0].shape[1]
         self.num_trials = num_trials
-        self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        self.device = get_device()
 
     def run(self, n_data_conf, n_data_val, pc_parameter, bsz):
         top1s = np.zeros((self.num_trials,))
@@ -43,6 +45,9 @@ class experiment:
             self.seed = i
             self._fix_randomness(self.seed)
             top1_avg, top5_avg, cvg_avg, sz_avg = self.trial(n_data_conf, n_data_val, pc_parameter, bsz)
+            save_trial({"dataset": self.dataset_name, "model": self.model_name, "method": self.predictor,
+                        "impl": "torchcp", "alpha": self.alpha, "trial": i, "coverage": cvg_avg, "size": sz_avg,
+                        "top1": float(top1_avg) / 100, "top5": float(top5_avg) / 100, "param": self.param})
             top1s[i] = top1_avg
             top5s[i] = top5_avg
             coverages[i] = cvg_avg
@@ -93,10 +98,13 @@ class experiment:
                     ranking_weight_star = float(w)
                     best_set_size = size
             predictor = SplitPredictor(SAPS(weight=ranking_weight_star))
+            self.param = ranking_weight_star
         elif self.predictor == "APS":
             predictor = SplitPredictor(APS())
+            self.param = None
         elif self.predictor == "RAPS" and self.penalty is not None:
             predictor = SplitPredictor(RAPS(penalty=self.penalty))
+            self.param = self.penalty
         elif self.predictor == "RAPS":
             # Choose the best penalty on the tuning split, over the paper's grid {0.001, 0.01, 0.1, 0.15, ..., 0.5}
             penalty_star = 0
@@ -110,6 +118,7 @@ class experiment:
                     penalty_star = float(p)
                     best_set_size = size
             predictor = SplitPredictor(RAPS(penalty=penalty_star))
+            self.param = penalty_star
         else:
             raise NotImplementedError
 
@@ -123,29 +132,7 @@ class experiment:
 
     def get_optimal_parameters(self, transformation, calib_loader):
         """Tune the temperature to minimize NLL on the calibration set."""
-        device = self.device
-        transformation.to(device)
-        max_iters = 10
-        lr = 0.01
-        epsilon = 0.01
-        nll_criterion = nn.CrossEntropyLoss().to(device)
-
-        T = transformation.temperature
-        optimizer = optim.SGD([transformation.temperature], lr=lr)
-        for _ in range(max_iters):
-            T_old = T.item()
-            for x, targets in calib_loader:
-                optimizer.zero_grad()
-                x = x.to(device)
-                out = x / transformation.temperature
-                loss = nll_criterion(out, targets.long().to(device))
-                loss.backward()
-                optimizer.step()
-            T = transformation.temperature
-            if abs(T_old - T.item()) < epsilon:
-                break
-
-        return transformation
+        return fit_temperature(transformation, calib_loader, self.device)
 
     def _fix_randomness(self, seed=0):
         np.random.seed(seed=seed)

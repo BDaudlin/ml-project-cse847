@@ -39,3 +39,29 @@ class OptimalTeamperatureScaling(PostHoc):
 
     def forward(self, batch_logits):
         return batch_logits / self.temperature
+
+def fit_temperature(transformation, calib_loader, device):
+    """Tune the temperature to minimize NLL on the calibration set."""
+    import torch.optim as optim
+    transformation.to(device)
+    max_iters = 10
+    lr = 0.01
+    epsilon = 0.01
+    nll_criterion = nn.CrossEntropyLoss().to(device)
+
+    T = transformation.temperature
+    optimizer = optim.SGD([transformation.temperature], lr=lr)
+    for _ in range(max_iters):
+        T_old = T.item()
+        for x, targets in calib_loader:
+            optimizer.zero_grad()
+            x = x.to(device)
+            out = x / transformation.temperature
+            loss = nll_criterion(out, targets.long().to(device))
+            loss.backward()
+            optimizer.step()
+        T = transformation.temperature
+        if abs(T_old - T.item()) < epsilon:
+            break
+
+    return transformation

@@ -4,6 +4,7 @@ import torch.nn as nn
 import torchvision
 import torchvision.transforms as trn
 from tqdm import tqdm
+from src.lib.device import get_device
 
 # torchvision ImageNet classifiers used in the SAPS paper (Table 5).
 # Weights are chosen to match the top-1 accuracies in the paper's Figure 1;
@@ -105,7 +106,7 @@ def build_common_model_imagnet(modelname, mode="test", pre_trained=True, gpus=[0
         model.eval()
     else:
         model.train()
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    device = get_device()
     if dataParallel:
         model = torch.nn.DataParallel(model).to(device)
     else:
@@ -143,7 +144,7 @@ def build_cifar100_model(modelname, mode="test"):
     weights = max(candidates)[2]
     print(f'Loading {modelname} weights from {os.path.basename(weights)}')
 
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    device = get_device()
     model = getattr(importlib.import_module(f'src.models.cifar100.{module}'), constructor)()
     model.load_state_dict(torch.load(weights, map_location=device, weights_only=True))
     model.to(device)
@@ -171,7 +172,7 @@ def build_finetuned_model(modelname, dataset_name, mode="test"):
     """ImageNet-pretrained model fine-tuned on dataset_name, as the paper does for CIFAR.
     Fine-tuning runs once; the weights are cached next to the logits cache."""
     from src.datasets.utils import build_dataset
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    device = get_device()
     checkpoint = os.path.join(os.getcwd(), "models", dataset_name, f'{modelname}_finetuned.pt')
 
     train_transform = trn.Compose([trn.RandomHorizontalFlip(), get_model_transform(modelname, dataset_name)])
