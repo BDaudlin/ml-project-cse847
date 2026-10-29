@@ -7,3 +7,14 @@
     - Table 10 in the paper shows that in some cases, RAPS does beat out SAPS. It's also entirely possible that because we don't know the actual penalty value of RAPS, we aren't getting a good picture
     of what is happening. Because of this unknown, we can't guarantee the same results as the paper
     - There is an incredible amount of information that is extremely important that the paper simply fails to mention (EXTREMELY IMPORTANT; MENTION IN MID-SEMESTER REPORT)
+
+Gaps in the paper (what they don't mention + what we decided):
+    - Ties in label ranking: paper doesn't say what happens when 2 labels have the same probability. We keep torch.sort's default order
+    - Threshold when tuning lambda: paper says pick the lambda with the smallest set size on the validation set but never says where tau comes from. We compute tau on the validation set and measure the size on that same set. RAPS paper (Appendix E) does this ("we used the same tuning data", coverage still holds because the final calibration uses fresh data) and so do both authors' code
+    - Ties between lambda values: paper doesn't say. We keep the smallest lambda
+    - Random u while tuning lambda: neither paper says if every lambda gets the same u. We draw fresh u every time we score, like both authors' code (RAPS uses np.random each call, SAPS goes through TorchCP which uses torch.rand each call)
+    - TorchCP's SAPS draws one u per (image, label) when building test sets, but Eq. 6 uses one u per image. So our SAPS won't match TorchCP's exactly, and the paper is on our side
+    - Temperature scaling: no details in the paper. We use the authors' code: start at T = 1.3, SGD with lr 0.01, max 10 passes, fit on the full calibration set before the 20:80 split
+    - CIFAR fine-tuning: no recipe in the paper. CIFAR-10: 5 epochs, SGD (lr 0.01, momentum 0.9, wd 5e-4), cosine schedule, batch 32, CNNs see native 32x32. CIFAR-100: pytorch-cifar100, which the authors only mention in a GitHub issue
+    - ImageNet weights: paper only gives model names. We use torchvision IMAGENET1K_V1 to match the accuracies in Figure 1b ("Inception" is GoogLeNet)
+    - RAPS k_reg: not given for the main tables (only k_r = 1 for Tables 3 and 8-10). STILL OPEN, right now it's TorchCP's default
