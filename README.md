@@ -14,3 +14,13 @@ Depending on your build and whether or not you intend to use a GPU, just install
 ## Running
 
 To use default settings, run evaluation.py on its own without any arguments. If you would like to specify specific parameters, datasets, or models, add it as an argument to evaluation.py
+
+To run everything at once (our SAPS plus TorchCP's SAPS, APS and RAPS, on every model, at 90% and 95% coverage), run main.py. It uses ImageNet by default; choose a different dataset with `--dataset`:
+
+```bash
+python main.py                      # ImageNet
+python main.py --dataset cifar10
+python main.py --dataset cifar100
+```
+
+Models without logits or fine-tuned weights in `models/<dataset>/` are skipped. Results go to `results/` and plots to `plots/`.

@@ -6,10 +6,24 @@ from statistics import median
 RESULTS_FILE = os.path.join("results", "results.csv")
 FIELDS = ["dataset", "model", "method", "impl", "alpha", "trial", "coverage", "size", "top1", "top5", "param"]
 
-# Fixed method order and colors, so a method keeps its color in every figure
-METHODS = ["SAPS", "APS", "RAPS", "RankOnly"]
-COLORS = {"SAPS": "#2a78d6", "APS": "#eb6834", "RAPS": "#1baf7a", "RankOnly": "#eda100"}
-TEXT, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
+# Fixed series order and styles, so a series looks the same in every figure.
+# Both SAPS implementations share a color (same method); TorchCP's is hatched/hollow to tell them apart.
+SERIES = ["SAPS (ours)", "SAPS (TorchCP)", "APS", "RAPS", "RankOnly"]
+STYLES = {
+    "SAPS (ours)": {"color": "#2a78d6", "hatch": False},
+    "SAPS (TorchCP)": {"color": "#2a78d6", "hatch": True},
+    "APS": {"color": "#eb6834", "hatch": False},
+    "RAPS": {"color": "#1baf7a", "hatch": False},
+    "RankOnly": {"color": "#eda100", "hatch": False},
+}
+TEXT, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#ffffff"
+
+
+def series_name(method, impl):
+    """SAPS exists in both implementations, so its name says which; the other methods only come from one."""
+    if method == "SAPS":
+        return "SAPS (ours)" if impl == "ours" else "SAPS (TorchCP)"
+    return method
 
 
 def save_trial(row, path=RESULTS_FILE):
@@ -41,6 +55,7 @@ def summarize(rows):
     for (dataset, model, method, impl, alpha), trials in sorted(groups.items()):
         summary.append({
             "dataset": dataset, "model": model, "method": method, "impl": impl, "alpha": alpha,
+            "series": series_name(method, impl),
             "trials": len(trials),
             "coverage": median(t["coverage"] for t in trials),
             "size": median(t["size"] for t in trials),
@@ -49,18 +64,22 @@ def summarize(rows):
     return summary
 
 
+def _models_and_series(summary):
+    models = list(dict.fromkeys(s["model"] for s in summary))
+    series = [name for name in SERIES if any(s["series"] == name for s in summary)]
+    lookup = {(s["model"], s["series"]): s for s in summary}
+    return models, series, lookup
+
+
 def write_table(summary, path):
-    """Markdown table: one row per model, coverage and set size for each method."""
-    methods = [m for m in METHODS if any(s["method"] == m for s in summary)]
-    by_model = defaultdict(dict)
-    for s in summary:
-        by_model[s["model"]][s["method"]] = s
-    header = "| Model | " + " | ".join(f"{m} coverage | {m} size" for m in methods) + " |"
-    lines = [header, "|---|" + "---|---|" * len(methods)]
-    for model, cells in by_model.items():
+    """Markdown table: one row per model, coverage and set size for each series."""
+    models, series, lookup = _models_and_series(summary)
+    header = "| Model | " + " | ".join(f"{name} coverage | {name} size" for name in series) + " |"
+    lines = [header, "|---|" + "---|---|" * len(series)]
+    for model in models:
         values = []
-        for m in methods:
-            s = cells.get(m)
+        for name in series:
+            s = lookup.get((model, name))
             values += [f"{s['coverage']:.3f}", f"{s['size']:.2f}"] if s else ["", ""]
         lines.append(f"| {model} | " + " | ".join(values) + " |")
     with open(path, "w") as f:
@@ -77,58 +96,59 @@ def _style(ax):
     ax.set_axisbelow(True)
 
 
-def _models_and_methods(summary):
-    models = list(dict.fromkeys(s["model"] for s in summary))
-    methods = [m for m in METHODS if any(s["method"] == m for s in summary)]
-    lookup = {(s["model"], s["method"]): s for s in summary}
-    return models, methods, lookup
-
-
-def plot_set_size(summary, title, path):
-    """Grouped bars: median average set size per model, one bar per method."""
-    import matplotlib.pyplot as plt
-    models, methods, lookup = _models_and_methods(summary)
-    width = 0.8 / len(methods)
-    fig, ax = plt.subplots(figsize=(max(6, 1.1 * len(models)), 4))
-    for i, m in enumerate(methods):
-        xs = [j + (i - (len(methods) - 1) / 2) * width for j in range(len(models))]
-        ys = [lookup[(model, m)]["size"] if (model, m) in lookup else 0 for model in models]
-        ax.bar(xs, ys, width * 0.9, color=COLORS[m], label=m)
-    ax.set_xticks(range(len(models)), models, rotation=30, ha="right")
-    ax.set_ylabel("Average set size (lower is better)", color=MUTED, fontsize=9)
-    ax.set_title(title, color=TEXT, fontsize=11, loc="left", pad=24)
-    _style(ax)
-    _legend_above(ax, len(methods))
-    fig.tight_layout()
-    fig.savefig(path, dpi=200)
-    plt.close(fig)
-
-
 def _legend_above(ax, n):
     # Between the title and the plot, so it never covers data
     ax.legend(frameon=False, fontsize=9, ncols=n, loc="lower left", bbox_to_anchor=(0, 1), borderaxespad=0.2)
 
 
-def plot_coverage(summary, alpha, title, path):
-    """Dots: median coverage per model and method, against the 1 - alpha target line."""
+def plot_set_size(summary, title, path):
+    """Grouped bars: median average set size per model, one bar per series."""
     import matplotlib.pyplot as plt
-    models, methods, lookup = _models_and_methods(summary)
-    offset = 0.6 / len(methods)
+    models, series, lookup = _models_and_series(summary)
+    width = 0.8 / len(series)
+    fig, ax = plt.subplots(figsize=(max(6, 1.1 * len(models)), 4))
+    for i, name in enumerate(series):
+        style = STYLES[name]
+        xs = [j + (i - (len(series) - 1) / 2) * width for j in range(len(models))]
+        ys = [lookup[(model, name)]["size"] if (model, name) in lookup else 0 for model in models]
+        if style["hatch"]:
+            ax.bar(xs, ys, width * 0.9, color=SURFACE, edgecolor=style["color"], hatch="////", linewidth=1, label=name)
+        else:
+            ax.bar(xs, ys, width * 0.9, color=style["color"], label=name)
+    ax.set_xticks(range(len(models)), models, rotation=30, ha="right")
+    ax.set_ylabel("Average set size (lower is better)", color=MUTED, fontsize=9)
+    ax.set_title(title, color=TEXT, fontsize=11, loc="left", pad=24)
+    _style(ax)
+    _legend_above(ax, len(series))
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
+def plot_coverage(summary, alpha, title, path):
+    """Dots: median coverage per model and series, against the 1 - alpha target line."""
+    import matplotlib.pyplot as plt
+    models, series, lookup = _models_and_series(summary)
+    offset = 0.6 / len(series)
     fig, ax = plt.subplots(figsize=(max(6, 1.1 * len(models)), 3.5))
     ax.axhline(1 - alpha, color=MUTED, linewidth=1, linestyle="--")
     ax.text(-0.45, 1 - alpha, f"target {1 - alpha:.2f}", color=MUTED, fontsize=8, va="bottom", ha="left")
     # Fixed window around the target, so tiny differences aren't stretched to fill the axis
     ax.set_ylim(1 - alpha - 0.03, min(1.0, 1 - alpha + 0.03))
     ax.set_xlim(-0.5, len(models) - 0.5)
-    for i, m in enumerate(methods):
-        xs = [j + (i - (len(methods) - 1) / 2) * offset for j in range(len(models)) if (models[j], m) in lookup]
-        ys = [lookup[(model, m)]["coverage"] for model in models if (model, m) in lookup]
-        ax.scatter(xs, ys, s=36, color=COLORS[m], edgecolors="white", linewidths=1, label=m, zorder=3)
+    for i, name in enumerate(series):
+        style = STYLES[name]
+        xs = [j + (i - (len(series) - 1) / 2) * offset for j in range(len(models)) if (models[j], name) in lookup]
+        ys = [lookup[(model, name)]["coverage"] for model in models if (model, name) in lookup]
+        if style["hatch"]:  # hollow marker, matching the hatched bar
+            ax.scatter(xs, ys, s=36, facecolors=SURFACE, edgecolors=style["color"], linewidths=1.5, label=name, zorder=3)
+        else:
+            ax.scatter(xs, ys, s=36, color=style["color"], edgecolors="white", linewidths=1, label=name, zorder=3)
     ax.set_xticks(range(len(models)), models, rotation=30, ha="right")
     ax.set_ylabel("Coverage", color=MUTED, fontsize=9)
     ax.set_title(title, color=TEXT, fontsize=11, loc="left", pad=24)
     _style(ax)
-    _legend_above(ax, len(methods))
+    _legend_above(ax, len(series))
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)

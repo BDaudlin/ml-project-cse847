@@ -1,17 +1,21 @@
-# Runs our SAPS (src/lib/saps.py) on every model and error rate, saves each trial, then writes tables and plots.
-# Data loading, splits and temperature scaling are the same steps evaluation.py uses, so trial i gets the same
-# calibration/test split here as there.
-import argparse, os, random, subprocess, sys
+# Runs our SAPS (src/lib/saps.py) and evaluation.py's TorchCP predictors (SAPS, APS, RAPS) on every model and
+# error rate, saves each trial, then writes tables and plots. Data loading, splits and temperature scaling are the
+# same steps evaluation.py uses, so trial i gets the same calibration/test split in both.
+# Models whose logits would need fine-tuning first are skipped: fine-tuning is done separately on a GPU.
+import argparse, glob, os, random, subprocess, sys
 import numpy as np
 import torch
 from tqdm import tqdm
+from evaluation import experiment
 from src.lib.post_process import OptimalTeamperatureScaling, fit_temperature, postHocLogits
 from src.lib.utils import get_logits_dataset, split2, accuracy
 from src.lib.results import save_trial
 from src.lib.device import get_device
 from src.lib.saps import tune_lambda, run_saps
-from src.models.utils import MODEL_NAMES
+from src.models.utils import MODEL_NAMES, CIFAR100_MODELS
 from src.datasets.utils import SPLITS
+
+TORCHCP_PREDICTORS = ['SAPS', 'APS', 'RAPS']
 
 
 def fix_randomness(seed):
@@ -47,26 +51,38 @@ def trial(dataset, n_conf, n_val, alpha, device, pc_parameter=0.2, bsz=128):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description='Runs our SAPS on every model and error rate',
+    parser = argparse.ArgumentParser(description='Runs our SAPS and the TorchCP predictors on every model and error rate',
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument('--dataset', type=str, default='imagenet', help='dataset')
     parser.add_argument('--models', type=str, nargs='+', default=MODEL_NAMES, choices=MODEL_NAMES, help='models to run')
     parser.add_argument('--alphas', type=float, nargs='+', default=[0.1, 0.05], help='error rates (paper uses 0.1 and 0.05)')
     parser.add_argument('--trials', type=int, default=10, help='number of trials (paper uses 10)')
+    parser.add_argument('--torchcp', type=str, nargs='*', default=TORCHCP_PREDICTORS, choices=TORCHCP_PREDICTORS,
+                        help='TorchCP predictors to run from evaluation.py (pass --torchcp with nothing to skip them)')
+    parser.add_argument('--no_ours', action='store_true', help='skip our SAPS')
     parser.add_argument('--no_plots', action='store_true', help='skip writing tables and plots at the end')
     args = parser.parse_args()
 
     device = get_device()
     for model in args.models:
+        reason = skip_reason(model, args.dataset)
+        if reason:
+            print(f'Skipping {model}: {reason}')
+            continue
         dataset = get_logits_dataset(model, args.dataset)
         n_conf, n_val = SPLITS.get(args.dataset, (len(dataset) // 2, len(dataset) - len(dataset) // 2))
         for alpha in args.alphas:
-            for i in tqdm(range(args.trials), desc=f'{model} | alpha {alpha}'):
-                fix_randomness(i)
-                cvg, size, top1, top5, lam = trial(dataset, n_conf, n_val, alpha, device)
-                save_trial({"dataset": args.dataset, "model": model, "method": "SAPS", "impl": "ours",
-                            "alpha": alpha, "trial": i, "coverage": cvg, "size": size,
-                            "top1": top1, "top5": top5, "param": lam})
+            if not args.no_ours:
+                for i in tqdm(range(args.trials), desc=f'{model} | alpha {alpha} | our SAPS'):
+                    fix_randomness(i)
+                    cvg, size, top1, top5, lam = trial(dataset, n_conf, n_val, alpha, device)
+                    save_trial({"dataset": args.dataset, "model": model, "method": "SAPS", "impl": "ours",
+                                "alpha": alpha, "trial": i, "coverage": cvg, "size": size,
+                                "top1": top1, "top5": top5, "param": lam})
+            # evaluation.py's experiment saves its own trials (impl=torchcp)
+            for predictor in args.torchcp:
+                print(f'{model} | alpha {alpha} | TorchCP {predictor}')
+                experiment(model, alpha, predictor, args.dataset, "TS", args.trials).run(n_conf, n_val, 0.2, 128)
 
     if not args.no_plots:
         subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "visualize.py")], check=True)
