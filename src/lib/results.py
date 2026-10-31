@@ -17,6 +17,7 @@ STYLES = {
     "RankOnly": {"color": "#eda100", "hatch": False},
 }
 TEXT, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#ffffff"
+VALUE_FONT = 6.5
 
 
 def series_name(method, impl):
@@ -114,9 +115,13 @@ def plot_set_size(summary, title, path):
         xs = [j + (i - (len(series) - 1) / 2) * width for j in range(len(models))]
         ys = [lookup[(model, name)]["size"] if (model, name) in lookup else 0 for model in models]
         if style["hatch"]:
-            ax.bar(xs, ys, width * 0.9, color=SURFACE, edgecolor=style["color"], hatch="////", linewidth=1, label=name)
+            bars = ax.bar(xs, ys, width * 0.9, color=SURFACE, edgecolor=style["color"], hatch="////", linewidth=1, label=name)
         else:
-            ax.bar(xs, ys, width * 0.9, color=style["color"], label=name)
+            bars = ax.bar(xs, ys, width * 0.9, color=style["color"], label=name)
+        # Vertical, since a bar is too narrow for the number; missing combinations stay unlabeled
+        labels = [f"{y:.2f}" if (model, name) in lookup else "" for model, y in zip(models, ys)]
+        ax.bar_label(bars, labels=labels, rotation=90, padding=2, fontsize=VALUE_FONT, color=TEXT)
+    ax.margins(y=0.12)  # headroom for the tallest bar's label
     ax.set_xticks(range(len(models)), models, rotation=30, ha="right")
     ax.set_ylabel("Average set size (lower is better)", color=MUTED, fontsize=9)
     ax.set_title(title, color=TEXT, fontsize=11, loc="left", pad=24)
@@ -134,9 +139,13 @@ def plot_coverage(summary, alpha, title, path):
     offset = 0.6 / len(series)
     fig, ax = plt.subplots(figsize=(max(6, 1.1 * len(models)), 3.5))
     ax.axhline(1 - alpha, color=MUTED, linewidth=1, linestyle="--")
-    ax.text(-0.45, 1 - alpha, f"target {1 - alpha:.2f}", color=MUTED, fontsize=8, va="bottom", ha="left")
-    # Fixed window around the target, so tiny differences aren't stretched to fill the axis
-    ax.set_ylim(1 - alpha - 0.03, min(1.0, 1 - alpha + 0.03))
+    # Right of the axes, so it stays clear of the value labels
+    ax.text(1.005, 1 - alpha, f"target\n{1 - alpha:.2f}", color=MUTED, fontsize=8, va="center", ha="left",
+            transform=ax.get_yaxis_transform())
+    # Fixed window around the target, so tiny differences aren't stretched to fill the axis;
+    # the top only moves when the highest dot would otherwise lose its label
+    top = max(1 - alpha + 0.03, max(s["coverage"] for s in summary) + 0.016)
+    ax.set_ylim(1 - alpha - 0.03, min(1.0, top))
     ax.set_xlim(-0.5, len(models) - 0.5)
     for i, name in enumerate(series):
         style = STYLES[name]
@@ -146,6 +155,10 @@ def plot_coverage(summary, alpha, title, path):
             ax.scatter(xs, ys, s=36, facecolors=SURFACE, edgecolors=style["color"], linewidths=1.5, label=name, zorder=3)
         else:
             ax.scatter(xs, ys, s=36, color=style["color"], edgecolors="white", linewidths=1, label=name, zorder=3)
+        for x, y in zip(xs, ys):  # vertical, so neighboring dots' labels don't overlap
+            ax.annotate(f"{y:.3f}", (x, y), xytext=(0, 5), textcoords="offset points", rotation=90, ha="center",
+                        va="bottom", fontsize=VALUE_FONT, color=TEXT, zorder=4,
+                        bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 0.5})
     ax.set_xticks(range(len(models)), models, rotation=30, ha="right")
     ax.set_ylabel("Coverage", color=MUTED, fontsize=9)
     ax.set_title(title, color=TEXT, fontsize=11, loc="left", pad=24)

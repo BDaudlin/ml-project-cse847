@@ -39,15 +39,15 @@ FINETUNE_LR = 0.01
 # for CIFAR-100 (github.com/ml-stat-Sustech/conformal_prediction_via_label_ranking/issues/1).
 # Maps each model name to (module in src/models/cifar100, constructor, that repo's -net name).
 CIFAR100_MODELS = {
-    # 'ResNeXt101': ('resnext', 'resnext101', 'resnext101'),
-    # 'ResNet152': ('resnet', 'resnet152', 'resnet152'),
+    'ResNeXt101': ('resnext', 'resnext101', 'resnext101'),
+    'ResNet152': ('resnet', 'resnet152', 'resnet152'),
     'ResNet101': ('resnet', 'resnet101', 'resnet101'),
     'ResNet50': ('resnet', 'resnet50', 'resnet50'),
     'ResNet18': ('resnet', 'resnet18', 'resnet18'),
     'DenseNet161': ('densenet', 'densenet161', 'densenet161'),
     'VGG16': ('vgg', 'vgg16_bn', 'vgg16'),
     'Inception': ('googlenet', 'googlenet', 'googlenet'),
-    # 'ShuffleNet': ('shufflenetv2', 'shufflenetv2', 'shufflenetv2'),
+    'ShuffleNet': ('shufflenetv2', 'shufflenetv2', 'shufflenetv2'),
 }
 # Normalization that repo trains and tests with (conf/global_settings.py)
 CIFAR100_MEAN = (0.5070751592371323, 0.48654887331495095, 0.4409178433670343)
