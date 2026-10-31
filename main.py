@@ -18,6 +18,22 @@ from src.datasets.utils import SPLITS
 TORCHCP_PREDICTORS = ['SAPS', 'APS', 'RAPS']
 
 
+def skip_reason(model, dataset_name):
+    """Why this model can't run without training first, or None if it can (same branches as build_common_model)."""
+    folder = os.path.join(os.getcwd(), "models", dataset_name)
+    if os.path.exists(os.path.join(folder, f'{model}.pkl')):
+        return None  # cached logits are loaded directly
+    if dataset_name == 'imagenet' or model == 'CLIP':
+        return None  # pretrained or zero-shot
+    if dataset_name == 'cifar100' and model in CIFAR100_MODELS:
+        net = CIFAR100_MODELS[model][2]
+        if glob.glob(os.path.join(folder, f'{net}-*-best.pth')) or glob.glob(os.path.join(folder, f'{net}-*-regular.pth')):
+            return None  # loaded from pytorch-cifar100 weights
+        return f'no logits or pytorch-cifar100 weights ({net}-<epoch>-<best|regular>.pth) in models/{dataset_name}/'
+    if os.path.exists(os.path.join(folder, f'{model}_finetuned.pt')):
+        return None
+    return f'no logits or fine-tuned weights in models/{dataset_name}/ (needs fine-tuning first)'
+
 def fix_randomness(seed):
     np.random.seed(seed=seed)
     torch.manual_seed(seed)

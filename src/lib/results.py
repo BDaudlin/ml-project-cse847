@@ -47,9 +47,11 @@ def load_results(path=RESULTS_FILE):
 
 
 def summarize(rows):
-    """Median over trials (as the paper reports) for each dataset, model, method, impl and alpha."""
+    """Median over trials (as the paper reports) for each dataset, model, method, impl and alpha.
+    Rerunning appends rows again, so each trial is counted once, using its latest row."""
+    latest = {(r["dataset"], r["model"], r["method"], r["impl"], r["alpha"], r["trial"]): r for r in rows}
     groups = defaultdict(list)
-    for r in rows:
+    for r in latest.values():
         groups[(r["dataset"], r["model"], r["method"], r["impl"], r["alpha"])].append(r)
     summary = []
     for (dataset, model, method, impl, alpha), trials in sorted(groups.items()):
