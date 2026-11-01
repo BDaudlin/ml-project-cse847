@@ -1,0 +1,384 @@
+%%%%%%%% ICML 2025 EXAMPLE LATEX SUBMISSION FILE %%%%%%%%%%%%%%%%%
+
+\documentclass{article}
+
+% Recommended, but optional, packages for figures and better typesetting:
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subfigure}
+\usepackage{booktabs} % for professional tables
+
+% hyperref makes hyperlinks in the resulting PDF.
+% If your build breaks (sometimes temporarily if a hyperlink spans a page)
+% please comment out the following usepackage line and replace
+% \usepackage{icml2025} with \usepackage[nohyperref]{icml2025} above.
+\usepackage{hyperref}
+
+
+
+% Attempt to make hyperref and algorithmic work together better:
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Use the following line for the initial blind version submitted for review:
+% \usepackage{icml2025}
+
+% If accepted, instead use the following line for the camera-ready submission:
+\usepackage[accepted]{icml2024}
+
+% For theorems and such
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+
+% if you use cleveref..
+\usepackage[capitalize,noabbrev]{cleveref}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% THEOREMS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Todonotes is useful during development; simply uncomment the next line
+%    and comment out the line below the next line to turn off comments
+%\usepackage[disable,textsize=tiny]{todonotes}
+\usepackage[textsize=tiny]{todonotes}
+
+
+% The \icmltitle you define below is probably too long as a header.
+% Therefore, a short form for the running title is supplied here:
+\icmltitlerunning{Submission and Formatting Instructions for ICML 2025}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Does the Probability Value Play a Critical role in Conformal Prediction?}
+
+
+% It is OKAY to include author information, even for blind
+% submissions: the style file will automatically remove it for you
+% unless you've provided the [accepted] option to the icml2025
+% package.
+
+% List of affiliations: The first argument should be a (short)
+% identifier you will use later to specify author affiliations
+% Academic affiliations should list Department, University, City, Region, Country
+% Industry affiliations should list Company, City, Region, Country
+
+% You can specify symbols, otherwise they are numbered in order.
+% Ideally, you should not use this facility. Affiliations will be numbered
+% in order of appearance and this is the preferred way.
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Chetan Chigurupati}{msu}
+\icmlauthor{Yash Bhawarkar}{msu}
+\icmlauthor{Brennen Daudlin}{msu}
+\icmlauthor{Aashish Harishchandre}{msu}
+%\icmlauthor{}{sch}
+\end{icmlauthorlist}
+
+
+\icmlaffiliation{msu}{Department of Computer Science and Engineering, Michigan State University, East Lansing, MI, USA}
+
+\icmlcorrespondingauthor{Chetan Chigurupati}{chiguru4@msu.edu}
+\icmlcorrespondingauthor{Yash Bhawarkar}{bhawarka@msu.edu}
+\icmlcorrespondingauthor{Brennen Daudlin}{daudlinb@msu.edu}
+\icmlcorrespondingauthor{Aashish Harishchandre}{harishch@msu.edu}
+% You may provide any keywords that you
+% find helpful for describing your paper; these are used to populate
+% the "keywords" metadata in the PDF but will not be shown in the document
+\icmlkeywords{Machine Learning, ICML}
+
+\vskip 0.28in
+]
+
+% this must go after the closing bracket ] following \twocolumn[ ...
+
+% This command actually creates the footnote in the first column
+% listing the affiliations and the copyright notice.
+% The command takes one argument, which is text to display at the start of the footnote.
+% The \icmlEqualContribution command is standard text for equal contribution.
+% Remove it (just {}) if you do not need this facility.
+
+%\printAffiliationsAndNotice{}  % leave blank if no need to mention equal contribution
+\printAffiliationsAndNotice{\icmlEqualContribution} % otherwise use the standard text.
+
+\begin{abstract}
+
+This project follows the Theory Thrust. We study the statistical properties of \citet{huang2024conformal}, which proposes Sorted Adaptive Prediction Sets (SAPS) for conformal prediction. We show every detail of the proofs in the paper and implement the algorithm to verify its theoretical properties on original and synthetic datasets. 
+
+\end{abstract}
+
+% BEGINNING OF PAPER
+
+\section{Description of the problem}
+
+Machine learning is being deployed in many tasks, such as autonomous driving, medical diagnostics, and financial decision making. The trust and safety in these applications are critical, as any errors in the prediction can be dangerous. To assess the reliability of these model's  predictions, the current standard is to quantify the models uncertainty, such as confidence calibration, MC-Dropout , and Bayesian neural networks. However, these methods lack theoretical guarantees of the model's performance. This lead us to the importance of conformal prediction, which calculates prediction sets containing ground truth labels with a desired coverage guarantee.
+
+To determine the size of the prediction set, conformal prediction algorithms design non-conformity scores to quantify the degree between a new instance and the training data. Existing scores, such as Adaptive Prediction Sets (APS) and Regularized Adaptive Prediction Sets (RAPS), build these scores from the softmax probabilities. However, APS tends to produce large prediction sets for all inputs, regardless of the instance difficulty. This motivates the question the paper addresses: does the probability value play a critical role in conformal prediction? The paper answers that the value of softmax probability might be redundant information for conformal prediction, and proposes Sorted Adaptive Prediction Sets (SAPS), which discards all the probability values except for the maximum softmax probability
+
+\section{Preliminary Plan (Milestones)}
+
+\noindent\textbf{1. Understand and reconstruct the theory (by October 11).}
+We will study SAPS and work through the paper's proofs in detail, including the marginal coverage guarantee under exchange ability and the relationship between label rankings and prediction-set size. We will clearly state the assumptions and explain each step.
+
+\noindent\textbf{2. Implement and reproduce results (by October 28).}
+We will implement SAPS and compare it with APS, RAPS, and a rank-only baseline on synthetic data and CIFAR-10.
+Using separate tuning, calibration, and test subsets, we will measure empirical coverage and average prediction-set size at 90\% and 95\% target coverage. Our intermediate report will summarize the theoretical analysis and initial experimental results.
+
+\noindent\textbf{3. Conduct additional experiments (by November 22).}
+We will investigate how calibration-set size and class imbalance affect SAPS, including whether overall coverage hides lower coverage for minority classes.
+On synthetic data, we will also vary lower-ranked probabilities while preserving label rankings and maximum probability to isolate the effect of probability magnitudes. If time permits, we will explore class-specific calibration thresholds.
+
+\noindent\textbf{4. Analyze and present findings (by December 11).}
+We will repeat experiments across random splits, report variability, and explain when each method works well or struggles. We will prepare the December 7 or 9 presentation and submit the final report with reproducible code by December 11, clearly documenting our additional findings and each team member's contributions.
+% In the unusual situation where you want a paper to appear in the
+% references without citing it in the main text, use \nocite
+\nocite{langley00}
+
+\section{Theoretical Analysis}
+
+We reconstruct the main theoretical results. We explain the marginal coverage guarantee, why positive scaling does not change rank-only prediction sets and how label rankings determine their expected size. These are existing results from the paper.
+
+\subsection{Notation and Setup}
+
+Let $\mathcal{Y}=\{1,\ldots,K\}$ be the set of class labels.
+For an input $x$, the trained classifier produces probabilities $\hat{\pi}_y(x)$. Let $r(x,y)$ denote the rank of label $y$ when these probabilities are sorted in descending order, with rank 1 corresponding to the
+largest probability and use a fixed rule to resolve ties.
+
+A non conformity score $S(x,y,u)$ determines whether a candidate label is included in the prediction set:
+\[
+\mathcal{C}(x,u;\tau)
+=
+\{y\in\mathcal{Y}:S(x,y,u)\leq\tau\}.
+\]
+Here, $u$ is a uniform random draw shared across the candidate labels of one input. Different examples receive independent draws.
+
+For $n$ calibration examples, let $S_i=S(X_i,Y_i,U_i)$ be the score of each example's true label. Write the ordered scores as $S_{(1)}\leq\cdots\leq S_{(n)}$. For an error rate
+$\alpha\in(0,1)$, define
+\[
+m=\left\lceil(n+1)(1-\alpha)\right\rceil,
+\]
+and choose
+\[
+\tau=
+\begin{cases}
+S_{(m)}, & m\leq n,\\
++\infty, & m=n+1.
+\end{cases}
+\]
+
+The classifier and score hyperparameters must be fixed before final calibration. In particular, temperature scaling and hyperparameter selection should use separate training or tuning data. We assume that, conditional on this information, the calibration and test examples are exchangeable.
+
+\subsection{Marginal Coverage Guarantee}
+
+\begin{theorem}
+Under the assumptions above, the prediction set satisfies
+\[
+\mathbb{P}\left(
+Y_{n+1}\in
+\mathcal{C}(X_{n+1},U_{n+1};\tau)
+\right)
+\geq 1-\alpha.
+\]
+\end{theorem}
+
+\begin{proof}
+First assume that $m\leq n$ and the scores have no ties.
+Because the same fixed scoring function is applied to exchangeable examples, their scores are exchangeable.
+
+Let $R$ be the rank of the test score $S_{n+1}$ among all $n+1$ scores, ordered from smallest to largest.
+Exchangeability gives
+\[
+\mathbb{P}(R=j)=\frac{1}{n+1},
+\qquad j=1,\ldots,n+1.
+\]
+
+The true test label is included exactly when $S_{n+1}\leq S_{(m)}$, which is equivalent to $R\leq m$.
+Therefore,
+\[
+\begin{aligned}
+\mathbb{P}(S_{n+1}\leq\tau)
+&=\frac{m}{n+1}\\
+&=\frac{\lceil(n+1)(1-\alpha)\rceil}{n+1}\\
+&\geq 1-\alpha.
+\end{aligned}
+\]
+
+If scores are tied, introduce independent continuous tie breakers for the rank argument. The resulting test
+rank is uniform. A rank at most $m$ still implies $S_{n+1}\leq S_{(m)}$, so including all scores tied at the threshold preserves the lower bound.
+
+Finally, if $m=n+1$, the threshold is infinite and every label is included, giving coverage 1.
+\end{proof}
+
+This is a marginal guarantee as it averages over calibration data, the test example and auxiliary randomness.
+It does not guarantee the target coverage separately for every class or every input.
+
+\subsection{Score Ordering and Positive Scaling}
+
+\begin{lemma}
+Suppose two score functions $A$ and $B$ satisfy
+\[
+A(z)\leq A(z')
+\quad\Longleftrightarrow\quad
+B(z)\leq B(z')
+\]
+for all examples $z,z'$, where an example includes its auxiliary random draw. Using the same calibration data, random draws, and error rate, the two scores produce identical prediction sets.
+\end{lemma}
+
+\begin{proof}
+The condition preserves the ordering of calibration examples, including ties. For $m\leq n$, let $z_{i_m}$
+be the example at the $m$th position in this common ordering. The thresholds are $\tau_A=A(z_{i_m})$ and $\tau_B=B(z_{i_m})$.
+
+For any candidate test label, the ordering condition implies
+\[
+A(x,y,u)\leq\tau_A
+\quad\Longleftrightarrow\quad
+B(x,y,u)\leq\tau_B.
+\]
+Thus, every label has the same inclusion decision. If $m=n+1$, both methods include all labels.
+\end{proof}
+
+The rank-only score considered in the paper is
+\[
+S_{\gamma}(x,y,u)
+=
+\gamma\bigl(r(x,y)-1+u\bigr),
+\qquad \gamma>0.
+\]
+
+\begin{proposition}
+Changing the positive constant $\gamma$ does not change the rank-only prediction sets when the calibration data and random draws are held fixed.
+\end{proposition}
+
+\begin{proof}
+For $\gamma_1,\gamma_2>0$, let
+$c=\gamma_2/\gamma_1>0$. Then
+$S_{\gamma_2}=cS_{\gamma_1}$. Positive multiplication preserves score ordering, so the preceding lemma applies.
+
+Equivalently, a finite calibration threshold also scales:
+$\tau_{\gamma_2}=c\tau_{\gamma_1}$. Hence
+\[
+\begin{aligned}
+S_{\gamma_2}\leq\tau_{\gamma_2}
+&\Longleftrightarrow
+cS_{\gamma_1}\leq c\tau_{\gamma_1}\\
+&\Longleftrightarrow
+S_{\gamma_1}\leq\tau_{\gamma_1}.
+\end{aligned}
+\]
+The infinite-threshold case includes every label under either scaling.
+\end{proof}
+
+Consequently, we can set $\gamma=1$ without changing the method. This result does not imply invariance to
+SAPS's ranking weight, which does not scale the entire SAPS score.
+
+\subsection{Label Ranking and Prediction-Set Size}
+
+We next reconstruct Theorem 3.3. This result concerns the rank-only method with a population threshold, corresponding to an infinite calibration set.
+
+Let
+\[
+A_r=\mathbb{P}\bigl(r(X,Y)\leq r\bigr),
+\qquad A_0=0,
+\]
+be the top-$r$ accuracy, and let $a_r=A_r-A_{r-1}$ be the probability that the true label has rank exactly $r$. Choose the smallest $k$ satisfying
+\[
+A_{k-1}<1-\alpha\leq A_k,
+\]
+and define
+\[
+\beta=\frac{1-\alpha-A_{k-1}}{A_k-A_{k-1}}.
+\]
+The denominator is positive and $\beta\in(0,1]$.
+
+\begin{theorem}
+For the rank-only score $S(x,y,u)=r(x,y)-1+u$, the population threshold is $q=k-1+\beta$.
+The prediction-set size is $k$ with probability $\beta$ and $k-1$ with probability $1-\beta$.
+Therefore,
+\[
+\mathbb{E}_U[|\mathcal{C}(x,U;q)|]
+=
+k-1+\frac{1-\alpha-A_{k-1}}{A_k-A_{k-1}}.
+\]
+\end{theorem}
+
+\begin{proof}
+Conditional on the true label having rank $r$, its score is uniform on $[r-1,r]$. Thus, for $t\in[k-1,k]$, the score distribution satisfies
+\[
+F_S(t)=A_{k-1}+a_k(t-k+1).
+\]
+The first term accounts for true labels with ranks below $k$. The second accounts for the fraction of rank-$k$ scores at most $t$.
+
+Solving $F_S(q)=1-\alpha$ gives
+\[
+\begin{aligned}
+A_{k-1}+a_k(q-k+1)&=1-\alpha,\\
+q&=k-1+\frac{1-\alpha-A_{k-1}}{a_k}\\
+ &=k-1+\beta.
+\end{aligned}
+\]
+
+Every candidate with rank at most $k-1$ has score at most $k-1$, so it is included. The rank-$k$
+candidate is included precisely when
+\[
+k-1+U\leq k-1+\beta,
+\]
+or $U\leq\beta$. Higher-ranked candidates are almost surely excluded possible endpoint exceptions have probability zero.
+
+Since $U$ is uniform, the set contains $k$ labels with probability $\beta$ and $k-1$ otherwise.
+Taking the expectation gives
+\[
+\begin{aligned}
+\mathbb{E}_U[|\mathcal{C}(x,U;q)|]
+&=k\beta+(k-1)(1-\beta)\\
+&=k-1+\beta.
+\end{aligned}
+\]
+\end{proof}
+
+For example, suppose $A_1=0.80$, $A_2=0.95$ and the target coverage is $0.90$. Then $k=2$ and $\beta=2/3$. The first-ranked label is always included, and the second is included with probability
+$2/3$. The expected size is $1+2/3$, while coverage is
+\[
+0.80+(0.95-0.80)\frac{2}{3}=0.90.
+\]
+
+\subsection{Connection to SAPS}
+
+The rank-only result shows that set size depends on the population's label-ranking accuracy, but its size
+distribution does not adapt to the individual input.
+SAPS retains the maximum probability to incorporate additional information about that input.
+
+Let $p_{\max}(x)=\max_y\hat{\pi}_y(x)$. Its score is
+\[
+\begin{aligned}
+S_{\mathrm{SAPS}}(x,y,u)
+&=
+\begin{cases}
+u\,p_{\max}(x), & r(x,y)=1,\\
+p_{\max}(x)+\lambda(r(x,y)-2+u),
+& r(x,y)>1.
+\end{cases}
+\end{aligned}
+\]
+With a fixed $\lambda>0$ and the stated calibration assumptions, SAPS satisfies the marginal coverage
+guarantee proved above.
+
+However, the rank-only set-size formula does not directly describe SAPS, and these results do not
+establish that SAPS always produces smaller sets than APS or RAPS. Comparing their set sizes and
+examining class-specific coverage remain empirical parts of our project.
+
+\bibliography{example_paper}
+\bibliographystyle{icml2024}
+
+\end{document}

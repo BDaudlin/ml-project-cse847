@@ -1,0 +1,152 @@
+%%%%%%%% ICML 2025 EXAMPLE LATEX SUBMISSION FILE %%%%%%%%%%%%%%%%%
+
+\documentclass{article}
+
+% Recommended, but optional, packages for figures and better typesetting:
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subfigure}
+\usepackage{booktabs} % for professional tables
+
+% hyperref makes hyperlinks in the resulting PDF.
+% If your build breaks (sometimes temporarily if a hyperlink spans a page)
+% please comment out the following usepackage line and replace
+% \usepackage{icml2025} with \usepackage[nohyperref]{icml2025} above.
+\usepackage{hyperref}
+
+
+
+% Attempt to make hyperref and algorithmic work together better:
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Use the following line for the initial blind version submitted for review:
+% \usepackage{icml2025}
+
+% If accepted, instead use the following line for the camera-ready submission:
+\usepackage[accepted]{icml2024}
+
+% For theorems and such
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+
+% if you use cleveref..
+\usepackage[capitalize,noabbrev]{cleveref}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% THEOREMS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Todonotes is useful during development; simply uncomment the next line
+%    and comment out the line below the next line to turn off comments
+%\usepackage[disable,textsize=tiny]{todonotes}
+\usepackage[textsize=tiny]{todonotes}
+
+
+% The \icmltitle you define below is probably too long as a header.
+% Therefore, a short form for the running title is supplied here:
+\icmltitlerunning{Submission and Formatting Instructions for ICML 2025}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Does the Probability Value Play a Critical role in Conformal Prediction?}
+
+
+% It is OKAY to include author information, even for blind
+% submissions: the style file will automatically remove it for you
+% unless you've provided the [accepted] option to the icml2025
+% package.
+
+% List of affiliations: The first argument should be a (short)
+% identifier you will use later to specify author affiliations
+% Academic affiliations should list Department, University, City, Region, Country
+% Industry affiliations should list Company, City, Region, Country
+
+% You can specify symbols, otherwise they are numbered in order.
+% Ideally, you should not use this facility. Affiliations will be numbered
+% in order of appearance and this is the preferred way.
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Chetan Chigurupati}{msu}
+\icmlauthor{Yash Bhawarkar}{msu}
+\icmlauthor{Brennen Daudlin}{msu}
+\icmlauthor{Aashish Harishchandre}{msu}
+%\icmlauthor{}{sch}
+\end{icmlauthorlist}
+
+
+\icmlaffiliation{msu}{Department of Computer Science and Engineering, Michigan State University, East Lansing, MI, USA}
+
+\icmlcorrespondingauthor{Chetan Chigurupati}{chiguru4@msu.edu}
+\icmlcorrespondingauthor{Yash Bhawarkar}{bhawarka@msu.edu}
+\icmlcorrespondingauthor{Brennen Daudlin}{daudlinb@msu.edu}
+\icmlcorrespondingauthor{Aashish Harishchandre}{harishch@msu.edu}
+% You may provide any keywords that you
+% find helpful for describing your paper; these are used to populate
+% the "keywords" metadata in the PDF but will not be shown in the document
+\icmlkeywords{Machine Learning, ICML}
+
+\vskip 0.28in
+]
+
+% this must go after the closing bracket ] following \twocolumn[ ...
+
+% This command actually creates the footnote in the first column
+% listing the affiliations and the copyright notice.
+% The command takes one argument, which is text to display at the start of the footnote.
+% The \icmlEqualContribution command is standard text for equal contribution.
+% Remove it (just {}) if you do not need this facility.
+
+%\printAffiliationsAndNotice{}  % leave blank if no need to mention equal contribution
+\printAffiliationsAndNotice{\icmlEqualContribution} % otherwise use the standard text.
+
+\begin{abstract}
+
+This project follows the Theory Thrust. We study the statistical properties of \citet{huang2024conformal}, which proposes Sorted Adaptive Prediction Sets (SAPS) for conformal prediction. We show every detail of the proofs in the paper and implement the algorithm to verify its theoretical properties on original and synthetic datasets. 
+
+\end{abstract}
+
+% BEGINNING OF PAPER
+
+\section{Description of the problem}
+
+Machine learning is being deployed in many tasks, such as autonomous driving, medical diagnostics, and financial decision making. The trust and safety in these applications are critical, as any errors in the prediction can be dangerous. To assess the reliability of these model's  predictions, the current standard is to quantify the models uncertainty, such as confidence calibration, MC-Dropout , and Bayesian neural networks. However, these methods lack theoretical guarantees of the model's performance. This lead us to the importance of conformal prediction, which calculates prediction sets containing ground truth labels with a desired coverage guarantee.
+
+To determine the size of the prediction set, conformal prediction algorithms design non-conformity scores to quantify the degree between a new instance and the training data. Existing scores, such as Adaptive Prediction Sets (APS) and Regularized Adaptive Prediction Sets (RAPS), build these scores from the softmax probabilities. However, APS tends to produce large prediction sets for all inputs, regardless of the instance difficulty. This motivates the question the paper addresses: does the probability value play a critical role in conformal prediction? The paper answers that the value of softmax probability might be redundant information for conformal prediction, and proposes Sorted Adaptive Prediction Sets (SAPS), which discards all the probability values except for the maximum softmax probability
+
+\section{Preliminary Plan (Milestones)}
+
+\noindent\textbf{1. Understand and reconstruct the theory (by October 11).}
+We will study SAPS and work through the paper's proofs in detail, including the marginal coverage guarantee under exchange ability and the relationship between label rankings and prediction-set size. We will clearly state the assumptions and explain each step.
+
+\noindent\textbf{2. Implement and reproduce results (by October 28).}
+We will implement SAPS and compare it with APS, RAPS, and a rank-only baseline on synthetic data and CIFAR-10.
+Using separate tuning, calibration, and test subsets, we will measure empirical coverage and average prediction-set size at 90\% and 95\% target coverage. Our intermediate report will summarize the theoretical analysis and initial experimental results.
+
+\noindent\textbf{3. Conduct additional experiments (by November 22).}
+We will investigate how calibration-set size and class imbalance affect SAPS, including whether overall coverage hides lower coverage for minority classes.
+On synthetic data, we will also vary lower-ranked probabilities while preserving label rankings and maximum probability to isolate the effect of probability magnitudes. If time permits, we will explore class-specific calibration thresholds.
+
+\noindent\textbf{4. Analyze and present findings (by December 11).}
+We will repeat experiments across random splits, report variability, and explain when each method works well or struggles. We will prepare the December 7 or 9 presentation and submit the final report with reproducible code by December 11, clearly documenting our additional findings and each team member's contributions.
+% In the unusual situation where you want a paper to appear in the
+% references without citing it in the main text, use \nocite
+\nocite{langley00}
+
+\bibliography{example_paper}
+\bibliographystyle{icml2024}
+
+\end{document}
