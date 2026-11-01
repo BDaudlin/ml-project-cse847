@@ -1,3 +1,20 @@
+10/31/2026:
+    - Our from-scratch SAPS matches TorchCP's SAPS almost identically in coverage and set size across ImageNet and CIFAR-100, verifying our implementation.
+    - SAPS crushes APS on every model, reducing set size by 5x to 7x at the same 90%/95% coverage (e.g. ShuffleNet is 4.45 vs 31.79 at 90%).
+    - SAPS vs RAPS is neck-and-neck: SAPS wins on 11/12 models at 90% and on transformers, while RAPS slightly edges out SAPS on older CNNs at 95%.
+    - Resolved RAPS k_reg: fixed k_reg = 1 (per paper Tables 3/8-10) and tuned penalty over {0.001, 0.01, 0.1, ..., 0.5} on the 20% validation split.
+    - Evaluated 12 models on ImageNet, 7 models on CIFAR-100, and 12 models on a 53-class Cards dataset; all full results/plots saved in results.zip and plots.zip.
+    - Pruned CIFAR-100 models to the 7 core architectures covered in the paper; skipped ResNeXt101, ResNet152, and ShuffleNet due to missing weights in pytorch-cifar100.
+    - Dropped ResNeXt101 fine-tuning batch size to 32 to stop GPU driver crashes under ROCm/WSL.
+Remaining Work / Next Milestones (For Final Report):
+    - 1. Synthetic Experiment (Milestone 3):
+        - Perturb lower-ranked probabilities while keeping top-1 probability and label ranking intact.
+        - Show that APS set sizes blow up under tail probability noise, while SAPS remains invariant.
+    - 2. Class-Conditional Coverage Analysis:
+        - Compute coverage grouped by class to check if overall 90%/95% marginal coverage hides severe undercoverage on difficult/minority classes.
+    - 3. Rank-Only Baseline:
+        - Implement and run the pure rank baseline (S = r - 1 + u) promised in the proposal to verify Theorem 3.4 empirically.
+
 10/22/2026:
     - Can't replicate the exact numbers on the CIFAR-10/100 datasets beacuse we don't know how the models used with these datasets were fine-tuned.
     - The best thing that we can do is show that in comparison to RAPS and APS, SAPS provides a much smaller prediction set size while maintaining that 
