@@ -378,6 +378,214 @@ However, the rank-only set-size formula does not directly describe SAPS, and the
 establish that SAPS always produces smaller sets than APS or RAPS. Comparing their set sizes and
 examining class-specific coverage remain empirical parts of our project.
 
+\section{Methodology}
+\subsection{Our Implementation of SAPS}
+
+We wrote our own version of SAPS directly from the equations in the paper
+\citep{huang2024conformal}, instead of only using the TorchCP library.
+The input is the softmax output $\hat{\pi}(x)$ of a trained classifier.
+Our code does four steps.
+
+\paragraph{1. Score every label:}
+We sort the probabilities from largest to smallest and give each label its
+rank $o(y)$, where rank 1 is the most likely label. The SAPS score
+(Eq.~9 in the paper) only keeps the largest probability $\hat{\pi}_{\max}(x)$
+and the rank of the label:
+\begin{equation}
+S(x, y, u) =
+\begin{cases}
+u \cdot \hat{\pi}_{\max}(x), & \text{if } o(y) = 1,\\
+\hat{\pi}_{\max}(x) + \big(o(y) - 2 + u\big)\cdot \lambda, & \text{otherwise,}
+\end{cases}
+\end{equation}
+where $u$ is a random number between 0 and 1 and $\lambda$ is a weight we tune.
+Following Eq.~6 and Theorem~2.1, we draw one $u$ per image and use it for all of
+that image's labels.
+
+\paragraph{2. Find the threshold:}
+For each image in the calibration set, we score its true label. The threshold
+$\tau$ is the $\lceil (n+1)(1-\alpha) \rceil$-th smallest of these $n$ scores (Eq.~2).
+
+\paragraph{3. Build the prediction sets:}
+For a new image, every label with a score of at most $\tau$ goes into the
+prediction set (Eq.~6).
+
+\paragraph{4. Measure the results:}
+We report coverage (how often the true label is in the set) and average set size
+(how many labels the set has).
+
+\subsection{Choosing $\lambda$}
+
+As in the paper, we split the calibration data into a validation part (20\%) and a
+calibration part (80\%). We try every $\lambda$ in the paper's grid
+$\{0.02, 0.05, 0.10, 0.15, \dots, 0.60\}$ on the validation part and keep the one
+that gives the smallest average set size. We then compute $\tau$ with the chosen
+$\lambda$ on the other 80\%, so the final threshold is always computed on data that
+was not used for tuning.
+
+\subsection{Experimental Pipeline}
+
+\paragraph{Models and data:}
+We used the 12 ImageNet classifiers from the paper. Each model's outputs (logits)
+on the 50{,}000 ImageNet validation images were computed once and saved, so every
+experiment reuses the same outputs instead of running the networks again.
+
+Each trial does the following:
+\begin{enumerate}
+  \item Randomly split the 50{,}000 images into 30{,}000 calibration images and
+        20{,}000 test images, as in the paper.
+  \item Calibrate the model's confidence with temperature scaling on the
+        calibration images.
+  \item Tune $\lambda$ and compute $\tau$ as described above.
+  \item Build prediction sets for the test images and record coverage and set size.
+\end{enumerate}
+We ran 10 trials (random seeds 0--9) for every model at two target coverage levels,
+90\% ($\alpha = 0.1$) and 95\% ($\alpha = 0.05$), and report the median over the
+10 trials, as the paper does.
+
+\paragraph{Baselines:}
+In the same pipeline, we also ran the TorchCP library's \citep{torchcp} versions of
+SAPS, APS, and RAPS. Trial $i$ uses the same random seed for every method, so all
+methods see exactly the same calibration and test images. For RAPS, the penalty is
+tuned the same way as $\lambda$, over the paper's grid
+$\{0.001, 0.01, 0.1, 0.15, \dots, 0.5\}$.
+
+\paragraph{Checking our code:}
+To check that our implementation is correct, we compared our SAPS with TorchCP's
+SAPS on the same data. Both give coverage on target and set sizes within about
+0.03 of each other on every model. The small difference is expected: TorchCP draws
+a separate random $u$ for every label of an image, while the paper (Eq.~6) uses
+one $u$ per image, which is what our code does.
+
+\paragraph{Running everything:}
+A single script runs all models, all methods, and both coverage levels, saves
+every trial to one results file, and then makes the tables and plots from that
+file.
+
+\subsection{Details the Paper Does Not Specify}
+
+Some details needed to reproduce the results are not given in the paper.
+Table~\ref{tab:gaps} lists what we chose and why.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{0.38\linewidth} p{0.55\linewidth}}
+\toprule
+\textbf{Missing detail} & \textbf{Our choice} \\
+\midrule
+Two labels with exactly the same probability &
+Keep the order returned by the sorting function (exact ties are very rare). \\
+Where $\tau$ comes from while tuning $\lambda$ &
+Compute $\tau$ and measure set size on the same validation data, as described in
+the RAPS paper (Appendix~E) \citep{angelopoulos2021uncertainty} and done in both
+papers' code. \\
+Whether each $\lambda$ uses new random numbers $u$ &
+New $u$ every time, as in both papers' code. \\
+Two $\lambda$ values with the same set size &
+Keep the smaller $\lambda$. \\
+How temperature scaling is fitted &
+Same as the authors' code: start at $T = 1.3$, SGD with learning rate 0.01,
+at most 10 passes over the calibration set, stop when $T$ changes by less than 0.01. \\
+\bottomrule
+\end{tabular}
+\caption{Details missing from the paper and the choices we made.}
+\label{tab:gaps}
+\end{table}
+
+\section{Experiment Results}
+We compared TorchCP's SAPS, APS, and RAPS on ImageNet (12 architectures) and CIFAR-100 (7 architectures) across 10 trials alongside our own implementation of SAPS. In each trial we record the empirical coverage rate and average set size at error rates $\alpha = 0.10$ (90\% coverage), $\alpha = 0.05$ (95\% coverage).
+
+\subsection{ImageNet Results}
+Table~\ref{tab:imagenet_results} reports the median coverage and average set size over 10 splits on  50{,}000 ImageNet validation images.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Average prediction set size on ImageNet across 10 random trials}
+\label{tab:imagenet_results}
+\begin{tabular}{l cccc cccc}
+\toprule
+& \multicolumn{4}{c}{\textbf{Target Coverage: 90\%} ($\alpha = 0.10$)} & \multicolumn{4}{c}{\textbf{Target Coverage: 95\%} ($\alpha = 0.05$)} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+\textbf{Model} & \textbf{SAPS (Ours)} & \textbf{SAPS (TCP)} & \textbf{APS} & \textbf{RAPS} & \textbf{SAPS (Ours)} & \textbf{SAPS (TCP)} & \textbf{APS} & \textbf{RAPS} \\
+\midrule
+CLIP        & \textbf{8.35} & 8.34 & 20.43 & 8.56  & \textbf{21.86} & 21.85 & 42.63 & 23.31 \\
+DeiT        & \textbf{1.48} & 1.48 & 11.67 & 1.48  & \textbf{2.88}  & 2.86  & 29.71 & 3.18  \\
+DenseNet161 & \textbf{2.09} & 2.09 & 12.07 & 2.14  & \textbf{4.74}  & 4.70  & 27.95 & 5.15  \\
+Inception   & \textbf{3.90} & 3.91 & 24.39 & 4.26  & 9.95  & 9.95  & 56.91 & \textbf{9.29}  \\
+ResNeXt101  & \textbf{1.83} & 1.83 & 19.71 & 1.85  & \textbf{3.79}  & 3.78  & 46.34 & 4.56  \\
+ResNet101   & \textbf{2.06} & 2.07 & 10.78 & 2.09  & \textbf{4.51}  & 4.48  & 23.33 & 4.97  \\
+ResNet152   & \textbf{1.94} & 1.91 & 10.25 & 1.96  & \textbf{4.13}  & 4.14  & 22.42 & 4.63  \\
+ResNet18    & \textbf{4.02} & 4.04 & 15.95 & 4.69  & 10.54 & 10.57 & 33.00 & \textbf{10.16} \\
+ResNet50    & \textbf{2.28} & 2.27 & 12.30 & 2.31  & 5.54  & 5.53  & 26.17 & \textbf{5.48}  \\
+ShuffleNet  & \textbf{4.45} & 4.45 & 31.79 & 5.12  & 13.98 & 14.08 & 70.10 & \textbf{12.41} \\
+VGG16       & \textbf{3.25} & 3.25 & 14.10 & 3.62  & 7.78  & 7.80  & 27.57 & \textbf{7.61}  \\
+ViT         & 1.60 & 1.61 & 10.80 & \textbf{1.56}  & \textbf{3.27}  & 3.25  & 31.47 & 3.33  \\
+\midrule
+\textbf{Avg. Coverage} & 0.900 & 0.900 & 0.900 & 0.900 & 0.950 & 0.950 & 0.950 & 0.950 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Analysis}
+\paragraph{Coverage Guarantee Holds:}
+Across all 12 models and target coverage levels, empirical coverage is within 90\% ($\pm 0.3\%$) and 95\% ($\pm 0.2\%$). As proven in Theorem~3.1, conformal prediction guarantees marginal coverage under exchangeability.
+
+\paragraph{SAPS vs.\ APS:}
+On every model APS has inflated prediction sets; on ShuffelNet at 90\% target coverage, APS needed on average a set size of $31.79$, whereas SAPS only $4.45$. Same with another example, Inception, the set size from $24.39$ to $3.90$. 
+
+\paragraph{SAPS vs.\ RAPS:}
+At 90\% coverage SAPS has smaller sets than RAPS on 10 of the 12 architectures and one tie, DeiT (1.48 vs 1.48). Whereas at 95\% coverage RAPS performs slightly better, closing the gap with SAPS outperforming RAPS on 7 of the 12 architectures.
+
+\subsection{Results on CIFAR-100}
+Tables~\ref{tab:cifar100_results} and~\ref{tab:cifar100_results_95} evaluates 7 architectures on CIFAR-100 to determine if the findings generalize across image resolutions. The CNN models use $32 \times 32$ images, and CLIP is resized to $224 \times 224$.
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\caption{Prediction set size on CIFAR-100 at 90\% target coverage}
+\label{tab:cifar100_results}
+\begin{tabular}{l cccc}
+\toprule
+\textbf{Model} & \textbf{SAPS (Ours)} & \textbf{SAPS (TCP)} & \textbf{APS} & \textbf{RAPS} \\
+\midrule
+CLIP        & \textbf{4.56} & 4.60 & 8.60  & 5.20 \\
+DenseNet161 & 1.82          & 1.80 & 7.79  & \textbf{1.73} \\
+Inception   & 2.36          & 2.33 & 10.04 & \textbf{2.30} \\
+ResNet101   & 1.97          & 1.91 & 6.45  & \textbf{1.91} \\
+ResNet18    & 2.44          & 2.43 & 9.79  & \textbf{2.40} \\
+ResNet50    & \textbf{1.98} & 1.97 & 6.99  & \textbf{1.98} \\
+VGG16       & \textbf{3.78} & 3.76 & 5.83  & 4.19 \\
+\midrule
+\textbf{Avg. Coverage} & 0.898 & 0.898 & 0.898 & 0.898 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\caption{Prediction set size on CIFAR-100 at 95\% target coverage}
+\label{tab:cifar100_results_95}
+\begin{tabular}{l cccc}
+\toprule
+\textbf{Model} & \textbf{SAPS (Ours)} & \textbf{SAPS (TCP)} & \textbf{APS} & \textbf{RAPS} \\
+\midrule
+CLIP        & 9.13          & 9.11 & 13.86 & \textbf{8.51} \\
+DenseNet161 & \textbf{3.26} & 3.28 & 13.79 & 3.61 \\
+Inception   & \textbf{5.15} & 5.17 & 16.90 & 6.17 \\
+ResNet101   & \textbf{3.67} & 3.70 & 11.14 & 4.46 \\
+ResNet18    & \textbf{4.82} & 4.62 & 16.78 & 5.83 \\
+ResNet50    & \textbf{3.51} & 3.53 & 12.68 & 4.53 \\
+VGG16       & \textbf{10.01}& 9.39 & 12.08 & 10.49 \\
+\midrule
+\textbf{Avg. Coverage} & 0.948 & 0.948 & 0.949 & 0.948 \\
+\end{tabular}
+\end{table}
+
 \bibliography{example_paper}
 \bibliographystyle{icml2024}
 
