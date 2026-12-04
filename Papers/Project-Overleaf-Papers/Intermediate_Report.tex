@@ -7,6 +7,8 @@
 \usepackage{graphicx}
 \usepackage{subfigure}
 \usepackage{booktabs} % for professional tables
+\usepackage{float}    % [H] placement
+\usepackage{placeins} % \FloatBarrier
 
 % hyperref makes hyperlinks in the resulting PDF.
 % If your build breaks (sometimes temporarily if a hyperlink spans a page)
@@ -56,7 +58,6 @@
 
 % The \icmltitle you define below is probably too long as a header.
 % Therefore, a short form for the running title is supplied here:
-\icmltitlerunning{Submission and Formatting Instructions for ICML 2025}
 
 \begin{document}
 
@@ -115,7 +116,7 @@
 
 \begin{abstract}
 
-This project follows the Theory Thrust. We study the statistical properties of \citet{huang2024conformal}, which proposes Sorted Adaptive Prediction Sets (SAPS) for conformal prediction. We show every detail of the proofs in the paper and implement the algorithm to verify its theoretical properties on original and synthetic datasets. 
+This project follows the Theory Thrust. We study the statistical properties of \citet{huang2024conformal}, which proposes Sorted Adaptive Prediction Sets (SAPS) for conformal prediction. We show every detail of the proofs in the paper and implement the algorithm to verify its theoretical properties on original and unique datasets. 
 
 \end{abstract}
 
@@ -127,24 +128,20 @@ Machine learning is being deployed in many tasks, such as autonomous driving, me
 
 To determine the size of the prediction set, conformal prediction algorithms design non-conformity scores to quantify the degree between a new instance and the training data. Existing scores, such as Adaptive Prediction Sets (APS) and Regularized Adaptive Prediction Sets (RAPS), build these scores from the softmax probabilities. However, APS tends to produce large prediction sets for all inputs, regardless of the instance difficulty. This motivates the question the paper addresses: does the probability value play a critical role in conformal prediction? The paper answers that the value of softmax probability might be redundant information for conformal prediction, and proposes Sorted Adaptive Prediction Sets (SAPS), which discards all the probability values except for the maximum softmax probability
 
-\section{Preliminary Plan (Milestones)}
+\section{Team Member Contributions}
 
-\noindent\textbf{1. Understand and reconstruct the theory (by October 11).}
-We will study SAPS and work through the paper's proofs in detail, including the marginal coverage guarantee under exchange ability and the relationship between label rankings and prediction-set size. We will clearly state the assumptions and explain each step.
+\subsection{Chetan Chigurupati} Chetan implemented SAPS from the equations in \citet{huang2024conformal}, including
+the tuning of $\lambda$, and checked it against TorchCP's version. They built the
+pipeline that runs all methods on every model and makes the result tables and plots,
+ran the ImageNet experiments, and recorded the details the paper leaves out along
+with our choice for each (Table~\ref{tab:gaps}). For the report, they wrote the
+methodology section and smaller sections such as the Description of the Problem.
 
-\noindent\textbf{2. Implement and reproduce results (by October 28).}
-We will implement SAPS and compare it with APS, RAPS, and a rank-only baseline on synthetic data and CIFAR-10.
-Using separate tuning, calibration, and test subsets, we will measure empirical coverage and average prediction-set size at 90\% and 95\% target coverage. Our intermediate report will summarize the theoretical analysis and initial experimental results.
+\subsection{Yash Bhawarkar} Yash has primarily worked on the theoretical analysis, reconstructing the paper's proofs and explaining their assumptions and intermediate steps. This includes the marginal coverage guarantee, score order equivalence, positive scaling invariance, and the relationship between label rankings and prediction set size. Yash also contributed to the report by writing and explaining the theoretical results and their proofs.
 
-\noindent\textbf{3. Conduct additional experiments (by November 22).}
-We will investigate how calibration-set size and class imbalance affect SAPS, including whether overall coverage hides lower coverage for minority classes.
-On synthetic data, we will also vary lower-ranked probabilities while preserving label rankings and maximum probability to isolate the effect of probability magnitudes. If time permits, we will explore class-specific calibration thresholds.
+\subsection{Brennen Daudlin} Brennen has primarily been working on an evaluation tool that evaluates different conformal prediction algorithms (APS, RAPS, SAPS) across different models and datasets as to allow for the analysis of these algorithms in order to verify the \citet{huang2024conformal} paper's results. At the same time, they have also been training models on the CIFAR-100 and 'Cards' datasets as well as contributing to the report, mainly by collecting results for the results section and writing the abstract as well as the results section.
 
-\noindent\textbf{4. Analyze and present findings (by December 11).}
-We will repeat experiments across random splits, report variability, and explain when each method works well or struggles. We will prepare the December 7 or 9 presentation and submit the final report with reproducible code by December 11, clearly documenting our additional findings and each team member's contributions.
-% In the unusual situation where you want a paper to appear in the
-% references without citing it in the main text, use \nocite
-\nocite{langley00}
+\subsection{Aashish Harishchandre} Aashish has primarily been working on the theoretical analysis of the SAPS algorithm, collaborating with Yash where needed. They have also contributed to the report, mainly writing the theoretical analysis and results sections.
 
 \section{Theoretical Analysis}
 
@@ -426,14 +423,21 @@ was not used for tuning.
 \subsection{Experimental Pipeline}
 
 \paragraph{Models and data:}
-We used the 12 ImageNet classifiers from the paper. Each model's outputs (logits)
-on the 50{,}000 ImageNet validation images were computed once and saved, so every
-experiment reuses the same outputs instead of running the networks again.
+We used the 12 model classifiers from the paper on ImageNet and CIFAR-100, 7 of which are used on 'Cards'. Models that require training, such as those tested on CIFAR-100 and 'Cards', are trained using their respective training datasets and saved for future use. Each model's outputs (logits) on its respective training dataset are computed once and saved, so every experiment reuses the same outputs instead of running the networks again.
+
+% We used the 12 ImageNet classifiers from the paper. Each model's outputs (logits)
+% on the 50{,}000 ImageNet validation images were computed once and saved, so every
+% experiment reuses the same outputs instead of running the networks again.
 
 Each trial does the following:
 \begin{enumerate}
-  \item Randomly split the 50{,}000 images into 30{,}000 calibration images and
-        20{,}000 test images, as in the paper.
+\item
+  \begin{enumerate}
+    \item ImageNet: Randomly split the 50{,}000 images into 30{,}000 calibration images and
+        20{,}000 test images.
+    \item CIFAR-100: Randomly split the 10{,}000 test images into 5{,}000 calibration and test images.
+    \item 'Cards': Randomly split the 7,889 images into 50\% calibration and 50\% testing.
+  \end{enumerate}
   \item Calibrate the model's confidence with temperature scaling on the
         calibration images.
   \item Tune $\lambda$ and compute $\tau$ as described above.
@@ -457,17 +461,13 @@ SAPS on the same data. Both give coverage on target and set sizes within about
 a separate random $u$ for every label of an image, while the paper (Eq.~6) uses
 one $u$ per image, which is what our code does.
 
-\paragraph{Running everything:}
-A single script runs all models, all methods, and both coverage levels, saves
-every trial to one results file, and then makes the tables and plots from that
-file.
 
 \subsection{Details the Paper Does Not Specify}
 
 Some details needed to reproduce the results are not given in the paper.
 Table~\ref{tab:gaps} lists what we chose and why.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering
 \small
 \begin{tabular}{p{0.38\linewidth} p{0.55\linewidth}}
@@ -492,23 +492,23 @@ at most 10 passes over the calibration set, stop when $T$ changes by less than 0
 \caption{Details missing from the paper and the choices we made.}
 \label{tab:gaps}
 \end{table}
-
+\newpage
 \section{Experiment Results}
-We compared TorchCP's SAPS, APS, and RAPS on ImageNet (12 architectures) and CIFAR-100 (7 architectures) across 10 trials alongside our own implementation of SAPS. In each trial we record the empirical coverage rate and average set size at error rates $\alpha = 0.10$ (90\% coverage), $\alpha = 0.05$ (95\% coverage).
+We compared TorchCP's SAPS, APS, and RAPS on ImageNet (12 architectures), CIFAR-100 (7 architectures), and a unique 'Cards' dataset (12 architectures) across 10 trials alongside our own implementation of SAPS. In each trial we record the empirical coverage rate and average set size at error rates $\alpha = 0.10$ (90\% coverage), $\alpha = 0.05$ (95\% coverage).
 
 \subsection{ImageNet Results}
-Table~\ref{tab:imagenet_results} reports the median coverage and average set size over 10 splits on  50{,}000 ImageNet validation images.
+Table 2 reports the median coverage and average set size over 10 splits on  50{,}000 ImageNet validation images.
 
-\begin{table*}[t]
+\begin{table}[H]
 \centering
 \small
-\caption{Average prediction set size on ImageNet across 10 random trials}
 \label{tab:imagenet_results}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{l cccc cccc}
 \toprule
-& \multicolumn{4}{c}{\textbf{Target Coverage: 90\%} ($\alpha = 0.10$)} & \multicolumn{4}{c}{\textbf{Target Coverage: 95\%} ($\alpha = 0.05$)} \\
+& \multicolumn{4}{c}{\textbf{90\%} ($\alpha = 0.10$)} & \multicolumn{4}{c}{\textbf{95\%} ($\alpha = 0.05$)} \\
 \cmidrule(lr){2-5} \cmidrule(lr){6-9}
-\textbf{Model} & \textbf{SAPS (Ours)} & \textbf{SAPS (TCP)} & \textbf{APS} & \textbf{RAPS} & \textbf{SAPS (Ours)} & \textbf{SAPS (TCP)} & \textbf{APS} & \textbf{RAPS} \\
+\textbf{Model} & \textbf{Our SAPS} & \textbf{SAPS} & \textbf{APS} & \textbf{RAPS} & \textbf{Our SAPS} & \textbf{SAPS} & \textbf{APS} & \textbf{RAPS} \\
 \midrule
 CLIP        & \textbf{8.35} & 8.34 & 20.43 & 8.56  & \textbf{21.86} & 21.85 & 42.63 & 23.31 \\
 DeiT        & \textbf{1.48} & 1.48 & 11.67 & 1.48  & \textbf{2.88}  & 2.86  & 29.71 & 3.18  \\
@@ -523,69 +523,108 @@ ShuffleNet  & \textbf{4.45} & 4.45 & 31.79 & 5.12  & 13.98 & 14.08 & 70.10 & \te
 VGG16       & \textbf{3.25} & 3.25 & 14.10 & 3.62  & 7.78  & 7.80  & 27.57 & \textbf{7.61}  \\
 ViT         & 1.60 & 1.61 & 10.80 & \textbf{1.56}  & \textbf{3.27}  & 3.25  & 31.47 & 3.33  \\
 \midrule
-\textbf{Avg. Coverage} & 0.900 & 0.900 & 0.900 & 0.900 & 0.950 & 0.950 & 0.950 & 0.950 \\
+\textbf{Avg. Cov.} & 0.900 & 0.900 & 0.900 & 0.900 & 0.950 & 0.950 & 0.950 & 0.950 \\
 \bottomrule
-\end{tabular}
-\end{table*}
+\end{tabular}%
+}
+\caption{Average prediction set size on ImageNet across 10 random trials at 90\% and 95\% target coverage}
+\end{table}
 
-\subsection{Analysis}
+\subsection{ImageNet Analysis}
 \paragraph{Coverage Guarantee Holds:}
 Across all 12 models and target coverage levels, empirical coverage is within 90\% ($\pm 0.3\%$) and 95\% ($\pm 0.2\%$). As proven in Theorem~3.1, conformal prediction guarantees marginal coverage under exchangeability.
 
 \paragraph{SAPS vs.\ APS:}
-On every model APS has inflated prediction sets; on ShuffelNet at 90\% target coverage, APS needed on average a set size of $31.79$, whereas SAPS only $4.45$. Same with another example, Inception, the set size from $24.39$ to $3.90$. 
+On every model APS has inflated prediction sets; on ShuffleNet at 90\% target coverage, APS needed on average a set size of $31.79$, whereas SAPS only $4.45$. Same with another example, Inception, where the set size went from $24.39$ to $3.90$ as SAPS was applied instead of APS. 
 
 \paragraph{SAPS vs.\ RAPS:}
-At 90\% coverage SAPS has smaller sets than RAPS on 10 of the 12 architectures and one tie, DeiT (1.48 vs 1.48). Whereas at 95\% coverage RAPS performs slightly better, closing the gap with SAPS outperforming RAPS on 7 of the 12 architectures.
+At 90\% coverage, SAPS has smaller sets than RAPS on 10 of the 12 architectures and one tie, DeiT (1.48 vs 1.48). Whereas at 95\% coverage RAPS performs slightly better, closing the gap with SAPS outperforming RAPS on 7 of the 12 architectures.
 
 \subsection{Results on CIFAR-100}
-Tables~\ref{tab:cifar100_results} and~\ref{tab:cifar100_results_95} evaluates 7 architectures on CIFAR-100 to determine if the findings generalize across image resolutions. The CNN models use $32 \times 32$ images, and CLIP is resized to $224 \times 224$.
+Table 3 evaluates 7 architectures on CIFAR-100 to determine if the findings generalize across image resolutions. The CNN models use $32 \times 32$ images, and CLIP is resized to $224 \times 224$.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering
 \small
-\setlength{\tabcolsep}{3.5pt}
-\caption{Prediction set size on CIFAR-100 at 90\% target coverage}
 \label{tab:cifar100_results}
-\begin{tabular}{l cccc}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l cccc cccc}
 \toprule
-\textbf{Model} & \textbf{SAPS (Ours)} & \textbf{SAPS (TCP)} & \textbf{APS} & \textbf{RAPS} \\
+& \multicolumn{4}{c}{\textbf{90\%} ($\alpha = 0.10$)} & \multicolumn{4}{c}{\textbf{95\%} ($\alpha = 0.05$)} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+\textbf{Model} & \textbf{Our SAPS} & \textbf{SAPS} & \textbf{APS} & \textbf{RAPS} & \textbf{Our SAPS} & \textbf{SAPS} & \textbf{APS} & \textbf{RAPS} \\
 \midrule
-CLIP        & \textbf{4.56} & 4.60 & 8.60  & 5.20 \\
-DenseNet161 & 1.82          & 1.80 & 7.79  & \textbf{1.73} \\
-Inception   & 2.36          & 2.33 & 10.04 & \textbf{2.30} \\
-ResNet101   & 1.97          & 1.91 & 6.45  & \textbf{1.91} \\
-ResNet18    & 2.44          & 2.43 & 9.79  & \textbf{2.40} \\
-ResNet50    & \textbf{1.98} & 1.97 & 6.99  & \textbf{1.98} \\
-VGG16       & \textbf{3.78} & 3.76 & 5.83  & 4.19 \\
+CLIP        & \textbf{4.56} & 4.60 & 8.60 & 5.20 & 9.13 & 9.11 & 13.86 & \textbf{8.51} \\
+DenseNet161 & 1.82 & 1.80 & 7.79 & \textbf{1.73} & \textbf{3.26} & 3.28 & 13.79 & 3.61 \\
+Inception   & 2.36 & 2.33 & 10.04 & \textbf{2.30} & \textbf{5.15} & 5.17 & 16.90 & 6.17 \\
+ResNet101   & 1.97 & 1.91 & 6.45 & \textbf{1.91} & \textbf{3.67} & 3.70 & 11.14 & 4.46 \\
+ResNet18    & 2.44 & 2.43 & 9.79 & \textbf{2.40} & \textbf{4.82} & 4.62 & 16.78 & 5.83 \\
+ResNet50    & \textbf{1.98} & 1.97 & 6.99 & \textbf{1.98} & \textbf{3.51} & 3.53 & 12.68 & 4.53 \\
+VGG16       & \textbf{3.78} & 3.76 & 5.83 & 4.19 & \textbf{10.01} & 9.39 & 12.08 & 10.49 \\
 \midrule
-\textbf{Avg. Coverage} & 0.898 & 0.898 & 0.898 & 0.898 \\
+\textbf{Avg. Cov.} & 0.898 & 0.898 & 0.898 & 0.898 & 0.948 & 0.948 & 0.949 & 0.948 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
+\caption{Average prediction set size on CIFAR-100 across 10 random trials at 90\% and 95\% target coverage}
 \end{table}
 
-\begin{table}[h]
+\subsection{CIFAR-100 Analysis}
+\paragraph{Coverage Guarantee Holds:}
+Across all 7 models and target coverage levels, empirical coverage is within 90\% ($\pm 0.5\%$) and 95\% ($\pm 0.3\%$). As proven in Theorem~3.1, conformal prediction guarantees marginal coverage under exchangeability.
+
+\paragraph{SAPS vs.\ APS:} 
+On every model, the APS prediction sets are much larger than those found in SAPS at both 90\% and 95\% coverage. Looking at 90\% coverage, the largest difference in prediction set size can be found in the Inception model (10.04 APS; 2.33 SAPS) whereas the smallest difference can be found in the VGG16 model (5.83 APS; 3.76 SAPS). This general difference in prediction set size grows when we look at 95\% coverage, where the largest difference in prediction set size can be found in the ResNet18 model (16.78 APS; 4.62 SAPS) whereas the smallest difference can be found in the VGG16 model (12.08 APS; 10.01 APS).
+
+\paragraph{SAPS vs.\ RAPS:}
+At 90\% coverage, RAPS beats SAPS in 3 out of the 7 models and ties with SAPS in 1 out of the 7 models. In contrast, at 95\% coverage, RAPS only beats SAPS in 1 out of the 7 models, which surprisingly is a model (CLIP) that SAPS beat RAPS in at 90\% coverage.
+
+\subsection{Results on 'Cards'}
+Table 4 reports the median coverage and average set size over 10 splits on a dataset consisting of the standard 52 playing cards.
+
+\begin{table}[H]
 \centering
 \small
-\setlength{\tabcolsep}{3.5pt}
-\caption{Prediction set size on CIFAR-100 at 95\% target coverage}
-\label{tab:cifar100_results_95}
-\begin{tabular}{l cccc}
+\label{tab:cards_results}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l cccc cccc}
 \toprule
-\textbf{Model} & \textbf{SAPS (Ours)} & \textbf{SAPS (TCP)} & \textbf{APS} & \textbf{RAPS} \\
+& \multicolumn{4}{c}{\textbf{90\%} ($\alpha = 0.10$)} & \multicolumn{4}{c}{\textbf{95\%} ($\alpha = 0.05$)} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+\textbf{Model} & \textbf{Our SAPS} & \textbf{SAPS} & \textbf{APS} & \textbf{RAPS} & \textbf{Our SAPS} & \textbf{SAPS} & \textbf{APS} & \textbf{RAPS} \\
 \midrule
-CLIP        & 9.13          & 9.11 & 13.86 & \textbf{8.51} \\
-DenseNet161 & \textbf{3.26} & 3.28 & 13.79 & 3.61 \\
-Inception   & \textbf{5.15} & 5.17 & 16.90 & 6.17 \\
-ResNet101   & \textbf{3.67} & 3.70 & 11.14 & 4.46 \\
-ResNet18    & \textbf{4.82} & 4.62 & 16.78 & 5.83 \\
-ResNet50    & \textbf{3.51} & 3.53 & 12.68 & 4.53 \\
-VGG16       & \textbf{10.01}& 9.39 & 12.08 & 10.49 \\
+CLIP        & 23.81 & 23.95 & \textbf{22.82} & 24.16 & \textbf{31.05} & 31.15 & 34.13 & 31.22 \\
+DeiT        & 1.05 & 1.02 & 1.22 & \textbf{0.99} & 1.18 & 1.18 & 1.45 & \textbf{1.06} \\
+DenseNet161 & \textbf{0.96} & 0.98 & 1.16 & 0.97 & 1.04 & 1.03 & 1.45 & \textbf{1.02} \\
+Inception   & 1.09 & 1.08 & 1.71 & \textbf{1.00} & 1.20 & 1.18 & 2.42 & \textbf{1.09} \\
+ResNeXt101  & 0.97 & 0.99 & 1.12 & \textbf{0.94} & 1.03 & 1.03 & 1.32 & \textbf{1.00} \\
+ResNet101   & \textbf{0.94} & 1.00 & 1.15 & \textbf{0.94} & 1.04 & 1.03 & 1.41 & \textbf{1.00} \\
+ResNet152   & 0.97 & 0.97 & 1.20 & \textbf{0.96} & 1.05 & 1.05 & 1.61 & \textbf{1.02} \\
+ResNet18    & 1.03 & 1.05 & 1.51 & \textbf{1.00} & 1.14 & 1.15 & 1.98 & \textbf{1.11} \\
+ResNet50    & 0.98 & 0.99 & 1.31 & \textbf{0.97} & 1.06 & 1.05 & 1.87 & \textbf{1.01} \\
+ShuffleNet  & \textbf{13.95} & 13.64 & 16.10 & 15.41 & 23.65 & 23.53 & 19.32 & \textbf{19.30} \\
+VGG16       & 1.02 & 0.99 & 1.24 & \textbf{0.99} & \textbf{1.06} & 1.09 & 1.50 & 1.07 \\
+ViT         & \textbf{1.94} & 1.91 & 2.23 & 2.08 & 3.30 & 2.92 & 2.93 & \textbf{2.75} \\
 \midrule
-\textbf{Avg. Coverage} & 0.948 & 0.948 & 0.949 & 0.948 \\
-\end{tabular}
+\textbf{Avg. Cov.} & 0.917 & 0.912 & 0.916 & 0.921 & 0.959 & 0.960 & 0.965 & 0.960 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Average prediction set size on 'Cards' across 10 random trials at 90\% and 95\% target coverage}
 \end{table}
 
+\subsection{'Cards' Analysis}
+\paragraph{Coverage Guarantee Holds:}
+Across all 12 models and target coverage levels, empirical coverage is more variable than usual around the target in comparison to ImageNet and CIFAR-100, lying within -0.2\% to 2.9\% of 90\% and within -0.1\% to 2.4\% of 95\%. As proven in Theorem~3.1, conformal prediction guarantees marginal coverage under exchangeability.
+
+\paragraph{SAPS vs.\ APS:} At 90\% coverage, SAPS generally does beat APS in almost every model, but it surprising to see that APS did beat SAPS in one model, that being the CLIP model, where APS predicted a set size of 22.82 in comparison to the 23.95 that SAPS predicted. At 95\% coverage, SAPS actually does worse with APS beating it in 2 of the 12 models, those being ShuffleNet and ViT.
+
+\paragraph{SAPS vs.\ RAPS:} At both 90\% and 95\% coverage, RAPS does generally beat SAPS, with it beating SAPS in 8 of the 12 models at 90\% coverage and in 10 of the 12 models at 95\% coverage.
+
+\paragraph{Explanation of Irregularities}
+In comparing SAPS with both APS and RAPS on the 'Cards' dataset, we noticed irregularities in what we expected to occur, with APS beating SAPS a few times and RAPS actually performing better than SAPS in majority of models. As for why this may be the case, it is possible that the number of samples in the 'Cards' dataset may be too small with it only having 7,889 samples. In comparison, ImageNet has 50,000 used samples and CIFAR-100 has 60,000 used samples. If this is the reason why, it may be true that the benefits that SAPS provides in providing a smaller prediction set increases as the number of samples provided to the model increases.
+
+\FloatBarrier
 \bibliography{example_paper}
 \bibliographystyle{icml2024}
 
